@@ -84,7 +84,7 @@ try {
   const profile = path.join(tmp, 'profile');
   const chromePath = findChrome();
   try {
-    chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+    chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--enable-unsafe-swiftshader', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   } catch (e) {
     throw new Error(`Could not start Chrome (${chromePath}): ${e instanceof Error ? e.message : e}`);
   }
@@ -199,6 +199,30 @@ try {
     assert(regions.length === 32, `ui zip has ${regions.length} region files, expected 32`);
     console.log(`    progress ${seen[0]}% -> ${seen.at(-1)}% in ${seen.length} steps; ${entries.length} zip entries`);
   });
+
+  if (fs.existsSync(path.join(siteDir, 'viewer/index.html'))) {
+    await timed('ui: the converted city opens in the 3D viewer', async () => {
+      await waitFor(`!document.getElementById('preview').hidden`, 'the preview button', 10);
+      // A click made by a script only may open a tab when it counts as one of the user.
+      await send('Runtime.evaluate', { expression: `document.getElementById('preview').click()`, userGesture: true });
+      let state = '';
+      for (let i = 0; i < 600 && !/^load/.test(state); i++) {
+        await sleep(100);
+        const tab = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find((/** @type {any} */ t) => t.type === 'page' && t.url.includes('/viewer/'));
+        if (!tab) continue;
+        const viewer = new WebSocket(tab.webSocketDebuggerUrl);
+        state = await new Promise((resolve) => {
+          viewer.onerror = () => resolve('');
+          viewer.onopen = () => viewer.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true,
+            expression: `(document.body?.dataset.state ?? '') + ' ' + document.getElementById('city')?.textContent + ' ' + (document.getElementById('error')?.textContent ?? '')` } }));
+          viewer.onmessage = ({ data }) => resolve(String(JSON.parse(String(data)).result?.result?.value ?? ''));
+        });
+        viewer.close();
+        if (/^load/.test(state)) await fetch(`http://127.0.0.1:${debugPort}/json/close/${tab.id}`);
+      }
+      assert(/^load(ing|ed) test\b/.test(state), `the viewer did not open the city: ${state}`);
+    });
+  } else console.log('--  no viewer in the site, preview not tested');
 
   await timed('ui: a .txt file shows the error and re-enables Convert', async () => {
     await setFile(notes);

@@ -550,5 +550,18 @@ canvas.addEventListener('wheel', (event) => {
 }, { passive: false });
 
 document.body.dataset.state = 'start';
+
+// ---- A city from the web app: it opened this tab and sends the converted city when told that the viewer is ready.
+// See MineCity2000.Wasm/web/preview.ts. Both must be on the same site, so this does nothing on a page opened from disk.
+
+if (opener && location.protocol.startsWith('http')) {
+  const webApp = opener as Window;
+  addEventListener('message', (event) => {
+    if (event.source !== webApp || event.origin !== location.origin || event.data?.type !== 'open-city') return;
+    if (event.data.file instanceof File) void open(worldsFromFiles([event.data.file]));
+  });
+  webApp.postMessage({ type: 'viewer-ready' }, location.origin);
+}
+
 // For the browser test in tests/e2e.mjs.
 Object.assign(globalThis, { viewer: { camera, renderer, redraw, timings, loadMs: () => loadMs, heightAt, walker: () => walker } });

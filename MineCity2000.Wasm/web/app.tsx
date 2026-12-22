@@ -7,6 +7,7 @@ import { ConverterClient, cityNameOf } from './converter-client.ts';
 import { DropZone } from './drop-zone.tsx';
 import { canConvert, errorText, initialState, reduce, statusText } from './model.ts';
 import type { Ready } from './model.ts';
+import { previewCity, viewerExists } from './preview.ts';
 
 interface Converter {
   client: ConverterClient | null;
@@ -65,6 +66,10 @@ function App() {
   const [fill, setFill] = useState(false);
   const [terrain, setTerrain] = useState(false);
 
+  const [hasViewer, setHasViewer] = useState(false);
+  const [tabBlocked, setTabBlocked] = useState(false);
+  useEffect(() => void viewerExists().then(setHasViewer), []);
+
   // The download's object URL lives as long as its done job: revoked on a new file, a new conversion or unmount.
   useEffect(() => (job.kind === 'done' ? () => URL.revokeObjectURL(job.url) : undefined), [job]);
 
@@ -85,6 +90,13 @@ function App() {
 
   const error = errorText(ready, job);
   const download = job.kind === 'done' ? job : null;
+
+  function preview() {
+    if (!download) return;
+    // Read right away: the URL is gone after the next conversion, but the viewer's tab may ask again when reloaded.
+    const zip = fetch(download.url).then(async (r) => new File([await r.blob()], download.name));
+    setTabBlocked(!previewCity(zip));
+  }
 
   return (
     <main>
@@ -139,6 +151,12 @@ function App() {
       <a class="download" id="download" hidden={!download} href={download?.url} download={download?.name}>
         {download ? `Download ${download.name}` : ''}
       </a>
+      <button type="button" id="preview" hidden={!download || !hasViewer} onClick={preview}>
+        Preview in 3D
+      </button>
+      <p class="error" role="alert" hidden={!download || !tabBlocked}>
+        The browser blocked the new tab. Allow pop-ups for this page and try again.
+      </p>
     </main>
   );
 }

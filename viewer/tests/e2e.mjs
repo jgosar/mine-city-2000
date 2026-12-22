@@ -1,7 +1,7 @@
 // @ts-check
 // Opens dist/viewer.html from disk in headless Chrome, loads a city and checks all three views.
 // Usage: node tests/e2e.mjs. Env: CHROME (browser), WORLD (zip or folder, default the golden test city),
-// JAR (minecraft.jar for textures, optional), OUT (folder for screenshots, default a temp folder), GPU=0 (software rendering).
+// PAGE (URL to test instead of the file, for example of a web server), JAR (minecraft.jar for textures, optional), OUT (folder for screenshots, default a temp folder), GPU=0 (software rendering).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -99,7 +99,7 @@ try {
   })()`);
 
   await send('Runtime.enable'); await send('Log.enable'); await send('DOM.enable'); await send('Page.enable');
-  await send('Page.navigate', { url: pathToFileURL(page).href });
+  await send('Page.navigate', { url: process.env.PAGE ?? pathToFileURL(page).href });
   await waitFor(`document.body?.dataset.state === 'start'`, 'the page');
   console.log('gpu:', await evaluate(`(() => { const gl = viewer.renderer.gl; return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); })()`));
   await shot('0-start');

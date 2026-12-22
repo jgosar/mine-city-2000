@@ -23,7 +23,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: MineCity2000.Wasm/package-lock.json
+          cache-dependency-path: |
+            MineCity2000.Wasm/package-lock.json
+            viewer/package-lock.json
       - run: npm ci
         working-directory: MineCity2000.Wasm
       - run: npm run check
@@ -31,6 +33,18 @@ jobs:
       - run: npm test
         working-directory: MineCity2000.Wasm
       - run: dotnet publish MineCity2000.Wasm -c Release
+      # The 3D viewer is a single file, served as <site>/viewer/.
+      - run: npm ci
+        working-directory: viewer
+      - run: npm run check
+        working-directory: viewer
+      - run: npm test
+        working-directory: viewer
+      - run: npm run build
+        working-directory: viewer
+      - run: |
+          mkdir -p MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/viewer
+          cp viewer/dist/viewer.html MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/viewer/index.html
       - run: node MineCity2000.Wasm/tests/e2e/chrome-e2e.mjs
       - run: touch MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/.nojekyll
       - uses: actions/upload-pages-artifact@v3
