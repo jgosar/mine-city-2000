@@ -1,0 +1,33 @@
+:root { color-scheme: light; --ink: #1d2733; --panel: rgb(255 255 255 / 92%); --line: #c4ccd6; --accent: #1f6f43; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: #8cb8ff; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; cursor: grab; }
+canvas.dragging { cursor: grabbing; }
+main { position: relative; max-width: 38rem; max-height: 100%; overflow: auto; margin: 0 auto; padding: 2rem; background: var(--panel); min-height: 100%; }
+h1 { margin: 0 0 .25rem; font-size: 1.7rem; }
+h2 { margin: 1.75rem 0 .25rem; font-size: 1.1rem; }
+p { margin: .25rem 0 .75rem; }
+#drop { margin-top: 1.25rem; padding: 1.5rem; border: 2px dashed var(--line); border-radius: 8px; text-align: center; }
+#drop.over { border-color: var(--accent); background: #e6f4ec; }
+.hint { margin: .75rem 0 0; font-size: .87rem; color: #52606f; }
+button { padding: .45rem 1rem; font: inherit; color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; }
+button.second, .group button { color: var(--ink); background: #fff; border-color: var(--line); }
+button:hover { filter: brightness(.95); }
+button:focus-visible, input:focus-visible { outline: 3px solid #4b9cff; outline-offset: 1px; }
+#error { margin-top: 1rem; padding: .75rem 1rem; color: #8f1023; background: #fdeaec; border-radius: 6px; }
+#worlds { margin-top: 1rem; }
+#worlds button { margin: 0 .4rem .4rem 0; }
+#bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; align-items: center; padding: .45rem .9rem; background: var(--panel); }
+#bar button { padding: .25rem .7rem; }
+#bar #open-other { margin-left: auto; }
+.group { display: inline-flex; }
+.group button { border-radius: 0; margin-left: -1px; }
+.group button:first-child { border-radius: 6px 0 0 6px; }
+.group button:last-child { border-radius: 0 6px 6px 0; }
+.group button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+#help, #status, #stats { position: fixed; margin: 0; padding: .3rem .7rem; background: var(--panel); border-radius: 6px; pointer-events: none; font-size: .87rem; }
+#help { left: .75rem; bottom: .75rem; }
+#status { left: 50%; top: 4rem; translate: -50%; font-size: 1rem; }
+#stats { right: .75rem; bottom: .75rem; font-variant-numeric: tabular-nums; }
+body:not([data-state="loading"], [data-state="loaded"]) canvas { visibility: hidden; }
+[hidden] { display: none !important; }

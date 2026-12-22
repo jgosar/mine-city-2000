@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MineCity 2000 viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="The city"></canvas>
+
+  <main id="start">
+    <h1>MineCity 2000 viewer</h1>
+    <p>Look at an exported city without opening Minecraft. Your files stay on this computer.</p>
+    <div id="drop">
+      <p><strong>Drop a city folder or its zip here</strong></p>
+      <button type="button" id="pick-folder">Choose city folder</button>
+      <button type="button" id="pick-zip" class="second">Choose zip</button>
+      <p class="hint">Exported cities are usually in <code>.minecraft/saves</code>; use the button for those, because Chrome does not allow dropping folders from there. The browser may call reading the folder an “upload”, but nothing is sent anywhere.</p>
+    </div>
+    <div id="worlds" hidden></div>
+    <p id="error" role="alert" hidden></p>
+    <h2>Textures</h2>
+    <p id="pack-state"></p>
+    <button type="button" id="pick-pack" class="second">Choose minecraft.jar</button>
+    <button type="button" id="forget-pack" class="second" hidden>Forget textures</button>
+    <p class="hint">Works with versions up to 1.4.7, usually <code>.minecraft/bin/minecraft.jar</code>, and with texture packs from that time.</p>
+  </main>
+
+  <div id="bar" hidden>
+    <strong id="city"></strong>
+    <span class="group" role="group" aria-label="View">
+      <button type="button" data-view="3d" title="Key 1">3D</button>
+      <button type="button" data-view="isometric" title="Key 2">Isometric</button>
+      <button type="button" data-view="top" title="Key 3">Top-down</button>
+    </span>
+    <label><input type="checkbox" id="textured"> Textures</label>
+    <label title="The wall around the city, or the landscape that Minecraft has generated there"><input type="checkbox" id="surroundings"> Surroundings</label>
+    <button type="button" id="open-other" class="second">Open another</button>
+  </div>
+  <p id="help" hidden></p>
+  <p id="status" role="status" hidden></p>
+  <p id="stats" hidden></p>
+
+  <input type="file" id="folder-input" webkitdirectory hidden>
+  <input type="file" id="zip-input" accept=".zip" hidden>
+  <input type="file" id="pack-input" accept=".jar,.zip" hidden>
+  <script>/*SCRIPT*/</script>
+</body>
+</html>
