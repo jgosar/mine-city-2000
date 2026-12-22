@@ -29,12 +29,32 @@ The conversion runs entirely in your browser; your city file is never uploaded a
 
 1. Drop your *.sc2 city file onto the page (or choose it with the file picker).
 2. Tick "Fill underground area" and/or "Generate terrain around the city" if you want them (see "Running the CLI" below for what they do).
-3. Click "Convert" and wait for the progress bar to finish.
+3. Click "Convert" and wait for the progress bar to finish. "Preview in 3D" then shows the city right away in the viewer described below, without downloading it.
 4. Download the resulting zip. It contains a folder named after your city: unzip it into the `saves` folder of your Minecraft install directory, so that `saves/<city>/level.dat` exists.
 
 The first conversion downloads about 24 MB of building models, so the first run takes a bit longer. A conversion takes a few seconds on a modern laptop.
 
 It has been tested in current versions of Chrome and Firefox, and in the WebKit engine that Safari is built on (Safari itself has not been tested yet).
+
+## Previewing a city in 3D without Minecraft
+
+The viewer shows an exported city in the browser, all of it at once, in a 3D, an isometric and a top-down view: https://jgosar.github.io/mine-city-2000/viewer/
+
+Everything happens in your browser; your city is never uploaded anywhere. A city that you have just converted in the web app opens there with "Preview in 3D". For any other exported city:
+
+1. Open the page in Chrome or Edge (Firefox should work too, but has not been tested).
+2. Choose the city's folder with the button, or drop the folder or the web app's zip onto the page. Chrome does not allow dropping folders from `.minecraft/saves`, so use the button for those.
+3. For the real textures, choose your own `minecraft.jar` of Minecraft 1.4.7 or older (or a texture pack from that time). The browser remembers it. Without it blocks are drawn in plain colours; Minecraft's textures are not part of this project.
+
+Keys: `1`, `2` and `3` switch the view, `Q` and `E` rotate the isometric view, `W` `A` `S` `D`, `Space` and `Shift` fly in the 3D view, and `F` shows drawing statistics.
+
+In the 3D view, `G` or the "Walk" button switches between flying and walking. On foot you can't go through blocks, `Space` jumps one block high and `Shift` runs; click the city to look around with the mouse and press `Esc` to get the cursor back. Slabs, stairs, ladders and water work as in Minecraft, except that closed doors let you through. If you start high above the city you land at the place in the middle of the screen.
+
+The isometric view draws heights at about 82 % (√(2/3)), because the building models have one block for every pixel of SimCity's pictures: this gives them the proportions they have in SimCity. The 3D view shows the real proportions of the Minecraft world.
+
+What differs from Minecraft: distant parts are simplified, the hollow space under the terrain is shown as solid rock, water stands still, and there are no animals, clouds or nights. The obsidian wall around the city is hidden until you tick "Surroundings". Worlds that were opened in Minecraft 1.13 or newer can't be read, because that rewrites them in another format; export the city again instead.
+
+The sources are in the `viewer` folder. To build it yourself, run `npm ci` and `npm run build` there (this needs Node.js 22.18 or newer) and open `viewer/dist/viewer.html`, a single file that also works from your disk without a server. `npm run check` checks the types, `npm test` runs the unit tests, and `npm run e2e` tests the built page in Chrome (set `JAR` to a `minecraft.jar` to include the textures and `OUT` to keep the screenshots).
 
 ## Building the app from source code
 
@@ -144,6 +164,7 @@ The repository contains these projects:
 - MineCity2000.Cli: The command-line interface
 - MineCity2000.Wasm: The conversion library compiled to WebAssembly, with the Web Worker that runs it in the browser and the small Preact + TypeScript page behind the web app link above (sources in `web`, bundled into `wwwroot`)
 - MineCity2000.Tests: Unit and golden-master tests
+- viewer: The 3D preview of exported cities (TypeScript and WebGL 2). It is not part of the solution; the "Pages" GitHub Actions workflow publishes it with the web app
 
 For building the app from the source code you need the .NET SDK 10.0 (see "Building the web app" below for what building the web app needs on top of that). The engine, the CLI and the tests build and run on Windows, macOS and Linux with `dotnet build` and `dotnet test`; `dotnet build mine-city-2000.sln` builds everything, including the web app, so it additionally needs the `wasm-tools` workload, Node.js and npm (see below). The projects are set up for development with Visual Studio Code, see "Developing in Visual Studio Code" above. `dotnet publish MineCity2000.Cli -c Release -r <rid> --self-contained true` produces the same folder that is zipped for the releases (for example `-r osx-arm64`; the releases are built by the "Release" GitHub Actions workflow when a `v*` tag is pushed).
 

@@ -48,6 +48,10 @@ progress {
   font-weight: 600;
 }
 
+#preview {
+  margin-left: 1rem;
+}
+
 /* display rules above must not defeat the hidden attribute */
 [hidden] {
   display: none;

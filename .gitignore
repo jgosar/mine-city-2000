@@ -15,3 +15,7 @@ MineCity2000.Wasm/wwwroot/*.map
 
 # python
 __pycache__/
+
+# viewer
+viewer/node_modules
+viewer/dist
