@@ -136,7 +136,7 @@ export class Camera {
   switchTo(view: View, heightAt: (x: number, z: number) => number): void {
     if (view === this.view) return;
     if (!this.flat) {
-      const hit = this.#lookingAt(heightAt);
+      const hit = this.lookingAt(heightAt) ?? this.#ahead(200);
       const distance = Math.hypot(...[0, 1, 2].map((i) => hit[i]! - this.position[i]!));
       this.zoom = Math.min(64, Math.max(0.1, this.blockPixels(distance)));
       this.target = hit;
@@ -145,7 +145,7 @@ export class Camera {
       return;
     }
     // From here on the target must be on a surface, or the other view would show something else.
-    this.target = this.#lookingAt(heightAt);
+    this.target = this.lookingAt(heightAt) ?? this.target;
     const wasTop = this.view === 'top';
     this.view = view;
     if (view !== '3d') return;
@@ -156,8 +156,13 @@ export class Camera {
     this.position = [0, 1, 2].map((i) => this.target[i]! - forward[i]! * distance) as Vec3;
   }
 
-  /** The first surface in the middle of the screen, or a point ahead if there is none. */
-  #lookingAt(heightAt: (x: number, z: number) => number): Vec3 {
+  #ahead(distance: number): Vec3 {
+    const { forward } = this.axes();
+    return [0, 1, 2].map((i) => this.position[i]! + forward[i]! * distance) as Vec3;
+  }
+
+  /** The first surface in the middle of the screen, or null if there is none. */
+  lookingAt(heightAt: (x: number, z: number) => number): Vec3 | null {
     const e = this.eye();
     const forward = this.#sight();
     const limit = this.flat ? 8000 : 3000;
@@ -165,7 +170,6 @@ export class Camera {
       const p = [0, 1, 2].map((i) => e[i]! + forward[i]! * t) as Vec3;
       if (p[1] <= 256 && p[1] <= heightAt(p[0], p[2])) return p;
     }
-    if (this.flat) return [...this.target];
-    return [0, 1, 2].map((i) => e[i]! + forward[i]! * 200) as Vec3;
+    return null;
   }
 }

@@ -1,11 +1,13 @@
 // The page: choosing a city and textures, loading it with a pool of workers, and the controls.
 import { Camera } from './camera.ts';
 import type { View } from './camera.ts';
+import { NearbyBlocks } from './collision.ts';
 import { worldsFromDrop, worldsFromFiles } from './open.ts';
 import type { World } from './open.ts';
 import { Renderer } from './renderer.ts';
 import { forgetPack, layersFromPack, plainLayers, readPack, recallPack, rememberPack } from './textures.ts';
 import type { Layers, TexturePack } from './textures.ts';
+import { EYE, Walker } from './walker.ts';
 import type { RegionJob, WorkerReply } from './worker.ts';
 
 declare const WORKER_SOURCE: string;
@@ -49,7 +51,7 @@ function frame(now: number): void {
   const seconds = Math.min(0.1, (now - previousFrame) / 1000);
   const interval = now - previousFrame;
   previousFrame = now;
-  if (fly(seconds)) redraw();
+  if (walker ? walk(walker, seconds) : fly(seconds)) redraw();
   const stats = renderer.draw(camera);
   if (showStats) {
     $('stats').textContent = `${interval.toFixed(1)} ms · ${(stats.quads / 1e6).toFixed(2)} M quads · ${stats.draws} draws · tiles ${stats.levels.join('/')} · ${(renderer.memory / 1048576).toFixed(0)} MB`;
@@ -98,30 +100,40 @@ function noPack(): void {
 noPack();
 const recalled = recallPack().then((pack) => (pack ? usePack(pack) : undefined)).catch(() => forgetPack());
 
-$('pick-pack').onclick = () => $('pack-input').click();
+const packDialog = $<HTMLDialogElement>('pack-dialog');
+
+function explainPack(): void {
+  $('pack-error').hidden = true;
+  packDialog.showModal();
+  $('pack-choose').focus();
+}
+
+$('pick-pack').onclick = explainPack;
+$('pack-choose').onclick = () => $('pack-input').click();
+$('pack-cancel').onclick = () => packDialog.close();
 $('forget-pack').onclick = () => { void forgetPack(); noPack(); };
 $<HTMLInputElement>('pack-input').onchange = async (event) => {
   const input = event.currentTarget as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  showError('');
+  $('pack-error').hidden = true;
   try {
     await recalled;
     const pack = await readPack(file);
     await usePack(pack);
+    packDialog.close();
     void rememberPack(pack);
   } catch (e) {
-    const message = messageOf(e);
-    showError(message);
-    if (world) say(message);
+    $('pack-error').textContent = messageOf(e);
+    $('pack-error').hidden = false;
   }
 };
 $<HTMLInputElement>('textured').onchange = (event) => {
   const { checked } = event.currentTarget as HTMLInputElement;
   if (checked && !packLayers) {
     (event.currentTarget as HTMLInputElement).checked = false;
-    $('pack-input').click();
+    explainPack();
     return;
   }
   textured = checked;
@@ -239,6 +251,7 @@ function fail(message: string): void {
 }
 
 function closeCity(): void {
+  stopWalking();
   stopLoading();
   world = null;
   renderer?.clear();
@@ -342,8 +355,9 @@ $<HTMLInputElement>('surroundings').onchange = (event) => {
 
 // ---- Views and controls
 
-const HELP: Record<View, string> = {
-  '3d': 'Drag to look around · W A S D to fly, Space up, Shift down · wheel changes the speed',
+const HELP: Record<View | 'walk', string> = {
+  walk: 'Click to look around with the mouse, Esc to free it · W A S D to walk, Shift to run, Space to jump · G to fly',
+  '3d': 'Drag to look around · W A S D to fly, Space up, Shift down · wheel changes the speed · G to walk',
   isometric: 'Drag to move · wheel to zoom · Q and E to rotate',
   top: 'Drag to move · wheel to zoom · north is up',
 };
@@ -355,9 +369,11 @@ function heightAt(x: number, z: number): number {
 }
 
 function setView(view: View): void {
+  if (view !== '3d') stopWalking();
   camera.switchTo(view, heightAt);
   for (const button of document.querySelectorAll<HTMLElement>('[data-view]')) button.setAttribute('aria-pressed', String(button.dataset.view === view));
-  $('help').textContent = HELP[view];
+  $('walk').hidden = view !== '3d';
+  $('help').textContent = HELP[walker ? 'walk' : view];
   redraw();
 }
 
@@ -365,16 +381,99 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-view]')) {
   button.onclick = () => { setView(button.dataset.view as View); canvas.focus(); };
 }
 
+// ---- Walking
+
+let walker: Walker | null = null;
+let nearby: NearbyBlocks | null = null;
+/** Changes whenever walking starts or stops, so that a start that is still reading can be called off. */
+let walkRun = 0;
+let loadedChunk = '';
+
+function stopWalking(): void {
+  walkRun++;
+  walker = nearby = null;
+  loadedChunk = '';
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('walk').setAttribute('aria-pressed', 'false');
+  if (world) $('help').textContent = HELP[camera.view];
+}
+
+async function startWalking(): Promise<void> {
+  if (!world || camera.view !== '3d') return;
+  stopWalking();
+  const run = walkRun;
+  const size = CITY_REGIONS * 512;
+  let [x, y, z] = camera.position;
+  // From high above, go to the place one is looking at; otherwise straight down, which may be a room.
+  if (y - heightAt(x, z) > 40 || Math.min(x, z) < 0 || Math.max(x, z) >= size) {
+    const seen = camera.lookingAt(heightAt);
+    if (seen) {
+      [x, , z] = seen;
+      y = 256;
+    }
+  }
+  [x, z] = [x, z].map((v) => Math.min(size - 1, Math.max(1, v))) as [number, number];
+  const blocks = new NearbyBlocks(world.regions, size);
+  $('walk').setAttribute('aria-pressed', 'true');
+  try {
+    await blocks.load(x, z, 2);
+  } catch (e) {
+    if (run !== walkRun) return;
+    stopWalking();
+    return say(`Walking is not possible here: ${messageOf(e)}`);
+  }
+  if (run !== walkRun) return;
+  nearby = blocks;
+  walker = new Walker(x, y - EYE, z, blocks.stateAt);
+  walker.land();
+  camera.position = walker.eye;
+  $('help').textContent = HELP.walk;
+  previousFrame = performance.now();
+  redraw();
+}
+
+const toggleWalking = () => {
+  if ($('walk').getAttribute('aria-pressed') === 'true') stopWalking();
+  else void startWalking();
+  redraw();
+};
+$('walk').onclick = () => { toggleWalking(); canvas.focus(); };
+
+/** Returns whether the picture will change again by itself. */
+function walk(person: Walker, seconds: number): boolean {
+  const blocks = nearby!;
+  const chunk = `${Math.floor(person.x / 16)},${Math.floor(person.z / 16)}`;
+  if (chunk !== loadedChunk) {
+    loadedChunk = chunk;
+    blocks.load(person.x, person.z, 3).then(redraw, () => { if (walker === person) loadedChunk = ''; });
+  }
+  // Better to wait a moment than to fall through ground that is not known yet.
+  if (!blocks.ready(person.x, person.z)) return false;
+  const steering = steer();
+  const moving = person.update(seconds, camera.yaw, steering);
+  camera.position = person.eye;
+  return moving || steering.ahead !== 0 || steering.aside !== 0 || steering.jump;
+}
+
 const held = new Set<string>();
+
+function steer(): { ahead: number; aside: number; jump: boolean; run: boolean } {
+  const go = (codes: string[], others: string[]) => Number(codes.some((c) => held.has(c))) - Number(others.some((c) => held.has(c)));
+  return {
+    ahead: go(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
+    aside: go(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
+    jump: held.has('Space'),
+    run: held.has('ShiftLeft') || held.has('ShiftRight'),
+  };
+}
+
 let speed = 60; // blocks per second
 
 function fly(seconds: number): boolean {
   if (held.size === 0) return false;
   const { right, forward } = camera.axes();
-  const go = (code: string, other: string) => Number(held.has(code)) - Number(held.has(other));
-  const ahead = go('KeyW', 'KeyS') + go('ArrowUp', 'ArrowDown');
-  const aside = go('KeyD', 'KeyA') + go('ArrowRight', 'ArrowLeft');
-  const rise = Number(held.has('Space')) - Number(held.has('ShiftLeft') || held.has('ShiftRight'));
+  const { ahead, aside, jump, run } = steer();
+  const rise = Number(jump) - Number(run);
   if (!ahead && !aside && !rise) return false;
   if (camera.flat) {
     const step = 900 * seconds;
@@ -386,7 +485,7 @@ function fly(seconds: number): boolean {
 }
 
 addEventListener('keydown', (event) => {
-  if (!world || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!world || packDialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
   if ((event.target as HTMLElement).closest('button, input') && event.code === 'Space') return;
   const view = ({ Digit1: '3d', Digit2: 'isometric', Digit3: 'top' } as const)[event.code as 'Digit1'];
   if (view) return setView(view);
@@ -395,13 +494,14 @@ addEventListener('keydown', (event) => {
     $('stats').hidden = !showStats;
     return redraw();
   }
+  if (event.code === 'KeyG' && camera.view === '3d' && !event.repeat) return toggleWalking();
   if ((event.code === 'KeyQ' || event.code === 'KeyE') && camera.view === 'isometric' && !event.repeat) {
     camera.turnLeft(event.code === 'KeyQ' ? 1 : -1);
     return redraw();
   }
   if (!/^(Key[WASD]|Arrow.*|Space|Shift.*)$/.test(event.code)) return;
   event.preventDefault();
-  if (held.size === 0) previousFrame = performance.now();
+  if (held.size === 0 && !queued) previousFrame = performance.now();
   held.add(event.code);
   redraw();
 });
@@ -414,13 +514,18 @@ let lastY = 0;
 canvas.onpointerdown = (event) => {
   lastX = event.clientX;
   lastY = event.clientY;
-  canvas.setPointerCapture(event.pointerId);
+  if (walker) {
+    // Where the browser refuses this, dragging still works.
+    try { void Promise.resolve(canvas.requestPointerLock()).catch(() => {}); } catch { /* dragging it is */ }
+  }
+  if (document.pointerLockElement !== canvas) canvas.setPointerCapture(event.pointerId);
   canvas.classList.add('dragging');
 };
 canvas.onpointerup = canvas.onpointercancel = () => canvas.classList.remove('dragging');
 canvas.onpointermove = (event) => {
-  if (!canvas.hasPointerCapture(event.pointerId)) return;
-  const [dx, dy] = [event.clientX - lastX, event.clientY - lastY];
+  const locked = document.pointerLockElement === canvas; // the cursor stays in place then
+  if (!locked && !canvas.hasPointerCapture(event.pointerId)) return;
+  const [dx, dy] = locked ? [event.movementX, event.movementY] : [event.clientX - lastX, event.clientY - lastY];
   lastX = event.clientX;
   lastY = event.clientY;
   const ratio = canvas.width / canvas.clientWidth;
@@ -437,7 +542,7 @@ canvas.addEventListener('wheel', (event) => {
   if (camera.flat) {
     const ratio = canvas.width / canvas.clientWidth;
     camera.zoomAt(amount, (event.offsetX - canvas.clientWidth / 2) * ratio, (event.offsetY - canvas.clientHeight / 2) * ratio);
-  } else {
+  } else if (!walker) {
     speed = Math.min(1000, Math.max(5, speed * amount));
     $('help').textContent = `${HELP['3d']} (${Math.round(speed)} blocks per second)`;
   }
@@ -446,4 +551,4 @@ canvas.addEventListener('wheel', (event) => {
 
 document.body.dataset.state = 'start';
 // For the browser test in tests/e2e.mjs.
-Object.assign(globalThis, { viewer: { camera, renderer, redraw, timings, loadMs: () => loadMs, heightAt } });
+Object.assign(globalThis, { viewer: { camera, renderer, redraw, timings, loadMs: () => loadMs, heightAt, walker: () => walker } });

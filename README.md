@@ -47,6 +47,8 @@ The `viewer` folder contains a small app that shows an exported city in the brow
 
 Keys: `1`, `2` and `3` switch the view, `Q` and `E` rotate the isometric view, `W` `A` `S` `D`, `Space` and `Shift` fly in the 3D view, and `F` shows drawing statistics.
 
+In the 3D view, `G` or the "Walk" button switches between flying and walking. On foot you can't go through blocks, `Space` jumps one block high and `Shift` runs; click the city to look around with the mouse and press `Esc` to get the cursor back. Slabs, stairs, ladders and water work as in Minecraft, except that closed doors let you through. If you start high above the city you land at the place in the middle of the screen.
+
 The isometric view draws heights at about 82 % (√(2/3)), because the building models have one block for every pixel of SimCity's pictures: this gives them the proportions they have in SimCity. The 3D view shows the real proportions of the Minecraft world.
 
 What differs from Minecraft: distant parts are simplified, the hollow space under the terrain is shown as solid rock, water stands still, and there are no animals, clouds or nights. The obsidian wall around the city is hidden until you tick "Surroundings". Worlds that were opened in Minecraft 1.13 or newer can't be read, because that rewrites them in another format; export the city again instead.

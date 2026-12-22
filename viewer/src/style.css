@@ -14,7 +14,12 @@ button { padding: .45rem 1rem; font: inherit; color: #fff; background: var(--acc
 button.second, .group button { color: var(--ink); background: #fff; border-color: var(--line); }
 button:hover { filter: brightness(.95); }
 button:focus-visible, input:focus-visible { outline: 3px solid #4b9cff; outline-offset: 1px; }
-#error { margin-top: 1rem; padding: .75rem 1rem; color: #8f1023; background: #fdeaec; border-radius: 6px; }
+dialog { max-width: 34rem; padding: 1.25rem 1.5rem; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+dialog::backdrop { background: rgb(20 30 45 / 45%); }
+dialog h2 { margin-top: 0; }
+dialog ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
+.actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+#error, #pack-error { margin-top: 1rem; padding: .75rem 1rem; color: #8f1023; background: #fdeaec; border-radius: 6px; }
 #worlds { margin-top: 1rem; }
 #worlds button { margin: 0 .4rem .4rem 0; }
 #bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; align-items: center; padding: .45rem .9rem; background: var(--panel); }
@@ -25,6 +30,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #4b9cff; outline-
 .group button:first-child { border-radius: 6px 0 0 6px; }
 .group button:last-child { border-radius: 0 6px 6px 0; }
 .group button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+#walk[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
 #help, #status, #stats { position: fixed; margin: 0; padding: .3rem .7rem; background: var(--panel); border-radius: 6px; pointer-events: none; font-size: .87rem; }
 #help { left: .75rem; bottom: .75rem; }
 #status { left: 50%; top: 4rem; translate: -50%; font-size: 1rem; }

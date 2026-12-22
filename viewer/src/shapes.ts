@@ -37,7 +37,7 @@ function box(b: readonly number[], tiles: readonly number[], hide = 0, look: rea
 }
 
 /** A box covering the given range of a block along the direction of a side, e.g. a door 3 thick at the west. */
-function against(side: number, thickness: number, inset = 0): number[] {
+export function against(side: number, thickness: number, inset = 0): number[] {
   const lo = inset;
   const hi = 16 - inset;
   switch (side) {
@@ -49,6 +49,38 @@ function against(side: number, thickness: number, inset = 0): number[] {
     default: return [16 - thickness, 0, lo, 16, 16, hi];
   }
 }
+
+export const slabBox = (data: number): number[] => (data & 8 ? [0, 8, 0, 16, 16, 16] : [0, 0, 0, 16, 8, 16]);
+
+/** The lower half (upper when upside down), plus half a step on the high side: 0 east, 1 west, 2 south, 3 north. */
+export function stairBoxes(data: number): [number[], number[]] {
+  const flip = data & 4 ? 8 : 0;
+  const step = against([5, 4, 3, 2][data & 3]!, 8);
+  step[1] = 8 - flip;
+  step[4] = 16 - flip;
+  return [[0, flip, 0, 16, flip + 8, 16], step];
+}
+
+/** One or two crossing boxes, and which sides (2..5) the pane is joined at. */
+export function paneBoxes(state: number, at: (side: number) => number): { boxes: number[][]; joined: number[] } {
+  const joined = [2, 3, 4, 5].filter((s) => {
+    const n = at(s);
+    return kind[n] === Kind.Solid || n >> 4 === 20 || n >> 4 === state >> 4;
+  });
+  const reaches = (s: number) => joined.length === 0 || joined.includes(s);
+  const [x0, x1] = [reaches(4) ? 0 : 7, reaches(5) ? 16 : 9];
+  const [z0, z1] = [reaches(2) ? 0 : 7, reaches(3) ? 16 : 9];
+  const boxes: number[][] = [];
+  if (x1 - x0 > 2) boxes.push([x0, 0, 7, x1, 16, 9]);
+  if (z1 - z0 > 2) boxes.push([7, 0, z0, 9, 16, z1]);
+  return { boxes, joined };
+}
+
+/** The sides (2..5) towards which a fence has rails. */
+export const fenceArms = (state: number, at: (side: number) => number): number[] => [2, 3, 4, 5].filter((s) => {
+  const n = at(s);
+  return kind[n] === Kind.Solid || n >> 4 === state >> 4 || n >> 4 === 107;
+});
 
 /** Mirrors a side's texture so that its right edge points towards the given side of the block. */
 function rightTowards(side: number, towards: number): number {
@@ -84,44 +116,26 @@ export function emitModel(
 
   switch (model.shape) {
     case 'slab':
-      solidBox(data & 8 ? [0, 8, 0, 16, 16, 16] : [0, 0, 0, 16, 8, 16]);
+      solidBox(slabBox(data));
       break;
     case 'stairs': {
-      // The lower half (upper when upside down), plus half a step on the high side: 0 east, 1 west, 2 south, 3 north.
-      const flip = data & 4 ? 8 : 0;
-      solidBox([0, flip, 0, 16, flip + 8, 16]);
-      const high = [5, 4, 3, 2][data & 3]!;
-      const b = against(high, 8);
-      b[1] = 8 - flip;
-      b[4] = 16 - flip;
-      solidBox(b, flip ? 1 << 1 : 1 << 0);
+      const [half, step] = stairBoxes(data);
+      solidBox(half);
+      solidBox(step, data & 4 ? 1 << 1 : 1 << 0);
       break;
     }
     case 'pane': {
-      const joins = (s: number) => {
-        const n = at(s);
-        return kind[n] === Kind.Solid || n >> 4 === 20 || n >> 4 === state >> 4;
-      };
-      const [n, s, w, e] = [joins(2), joins(3), joins(4), joins(5)];
-      const all = !n && !s && !w && !e;
-      const [x0, x1] = [w || all ? 0 : 7, e || all ? 16 : 9];
-      const [z0, z1] = [n || all ? 0 : 7, s || all ? 16 : 9];
+      const { boxes, joined } = paneBoxes(state, at);
       let ends = 0; // no edges where the pane continues, nor above and below another pane
-      if (w) ends |= 1 << 4;
-      if (e) ends |= 1 << 5;
-      if (n) ends |= 1 << 2;
-      if (s) ends |= 1 << 3;
+      for (const s of joined) ends |= 1 << s;
       if (at(0) >> 4 === state >> 4 || opaque(0)) ends |= 1;
       if (at(1) >> 4 === state >> 4 || opaque(1)) ends |= 2;
-      if (x1 - x0 > 2) box([x0, 0, 7, x1, 16, 9], tiles, ends);
-      if (z1 - z0 > 2) box([7, 0, z0, 9, 16, z1], tiles, ends);
+      for (const b of boxes) box(b, tiles, ends);
       break;
     }
     case 'fence': {
       box([6, 0, 6, 10, 16, 10], tiles, (opaque(0) || at(0) >> 4 === state >> 4 ? 1 : 0) | (at(1) >> 4 === state >> 4 ? 2 : 0));
-      for (const s of [2, 3, 4, 5]) {
-        const n = at(s);
-        if (kind[n] !== Kind.Solid && n >> 4 !== state >> 4 && n >> 4 !== 107) continue;
+      for (const s of fenceArms(state, at)) {
         const inner = (1 << s) | (1 << opposite(s));
         for (const [y0, y1] of [[6, 9], [12, 15]] as const) {
           const b = s === 2 ? [7, y0, 0, 9, y1, 6] : s === 3 ? [7, y0, 10, 9, y1, 16] : s === 4 ? [0, y0, 7, 6, y1, 9] : [10, y0, 7, 16, y1, 9];

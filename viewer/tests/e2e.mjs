@@ -109,13 +109,21 @@ try {
   fs.writeFileSync(path.join(tmp, 'wrong/notes.txt'), 'nothing');
   await choose('folder-input', [path.join(tmp, 'wrong')]);
   await waitFor(`(${errorText}).includes('No Minecraft world')`, 'the wrong folder message', 10);
+  const dialogOpen = `document.getElementById('pack-dialog').open`;
+  await evaluate(`document.getElementById('textured').click()`);
+  assert(await evaluate(`${dialogOpen} && !document.getElementById('textured').checked`), 'the Textures box does not explain what is needed');
   await choose('pack-input', [path.join(tmp, 'wrong/notes.txt')]);
-  await waitFor(`(${errorText}).includes('not a zip')`, 'the wrong jar message', 10);
+  await waitFor(`!document.getElementById('pack-error').hidden && document.getElementById('pack-error').textContent.includes('not a zip')`, 'the wrong jar message', 10);
+  await shot('0-textures');
+  await evaluate(`document.getElementById('pack-cancel').click()`);
+  assert(!(await evaluate(dialogOpen)), 'Cancel does not close the explanation');
   console.log('ok  wrong files are refused');
 
   if (jar) {
+    await evaluate(`document.getElementById('pick-pack').click()`);
     await choose('pack-input', [jar]);
     await waitFor(`document.getElementById('textured').checked`, 'the textures', 20);
+    assert(!(await evaluate(dialogOpen)), 'the explanation stays open after the textures are loaded');
     await sleep(500);
     await send('Page.reload');
     await sleep(500);
@@ -199,6 +207,34 @@ try {
   assert(JSON.stringify((await state()).position) !== JSON.stringify(flying.position), 'W does not fly');
   await drag();
   assert((await state()).yaw !== flying.yaw, 'dragging does not turn the camera');
+  // On foot, in front of a house: down to the ground, a jump, a walk, and back into the air.
+  await evaluate('Object.assign(viewer.camera, { view: "3d", position: [60.5, 75, 16.5], yaw: 0, pitch: 0.1 }); 1');
+  const onFoot = () => evaluate('(() => { const w = viewer.walker(); return w && { x: w.x, y: w.y, z: w.z, ground: w.onGround, eye: viewer.camera.position[1] }; })()');
+  await key('KeyG', 'g');
+  await waitFor('viewer.walker() !== null', 'walking to start', 10);
+  const standing = await onFoot();
+  assert(standing.ground && standing.y > 60 && standing.y < 75 && Math.abs(standing.eye - standing.y - 1.62) < 0.01, `not standing: ${JSON.stringify(standing)}`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ' });
+  await waitFor(`viewer.walker().y > ${standing.y} + 0.5`, 'the jump', 5);
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ' });
+  await waitFor(`viewer.walker().onGround && Math.abs(viewer.walker().y - ${standing.y}) < 0.01`, 'the landing', 5);
+  await key('KeyW', 'w', 700);
+  const walked = await onFoot();
+  assert(walked.z < standing.z - 1, `W does not walk: ${JSON.stringify(walked)}`);
+  await shot('walk');
+  await key('KeyG', 'g');
+  assert((await onFoot()) === null, 'G does not end walking');
+  // From high above, to the place in the middle of the screen; another view ends it.
+  await evaluate('Object.assign(viewer.camera, { position: [1300, 500, 1300], yaw: -Math.PI / 4, pitch: 0.8 }); document.getElementById("walk").click()');
+  await waitFor('viewer.walker() !== null', 'walking from high above', 10);
+  const landed = await onFoot();
+  assert(landed.y < 250 && Math.hypot(landed.x - 1300, landed.z - 1300) > 100, `landed in the wrong place: ${JSON.stringify(landed)}`);
+  await shot('walk-landed');
+  await key('Digit2', '2');
+  assert((await onFoot()) === null, 'another view does not end walking');
+  await key('Digit1', '1');
+  console.log('ok  walking and jumping');
+
   await evaluate('Object.assign(viewer.camera, { view: "isometric", turn: 0, zoom: 2, target: [900, viewer.heightAt(900, 900), 900] }); 1');
   await key('Digit3', '3');
   const top = await state();

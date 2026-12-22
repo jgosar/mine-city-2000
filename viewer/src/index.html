@@ -35,6 +35,7 @@
       <button type="button" data-view="isometric" title="Key 2">Isometric</button>
       <button type="button" data-view="top" title="Key 3">Top-down</button>
     </span>
+    <button type="button" id="walk" class="second" aria-pressed="false" title="Key G">Walk</button>
     <label><input type="checkbox" id="textured"> Textures</label>
     <label title="The wall around the city, or the landscape that Minecraft has generated there"><input type="checkbox" id="surroundings"> Surroundings</label>
     <button type="button" id="open-other" class="second">Open another</button>
@@ -42,6 +43,23 @@
   <p id="help" hidden></p>
   <p id="status" role="status" hidden></p>
   <p id="stats" hidden></p>
+
+  <dialog id="pack-dialog" aria-labelledby="pack-title">
+    <h2 id="pack-title">Textures from your Minecraft</h2>
+    <p>The block textures belong to Minecraft, so they are not included here. The viewer can take them from your own copy of the game: choose the file <strong>minecraft.jar</strong>.</p>
+    <p>Where to find it:</p>
+    <ul>
+      <li>Old launcher: <code>.minecraft/bin/minecraft.jar</code></li>
+      <li>Current launcher: <code>.minecraft/versions/1.4.7/1.4.7.jar</code>, after you have started version 1.4.7 once</li>
+    </ul>
+    <p>On Windows, enter <code>%APPDATA%\.minecraft</code> as the file name in the next window to get to that folder.</p>
+    <p class="hint">It has to be version 1.4.7 or older; a texture pack (.zip) from that time works too. The file is only read on this computer, and you need to do this only once.</p>
+    <p id="pack-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" id="pack-cancel" class="second">Cancel</button>
+      <button type="button" id="pack-choose">Choose file…</button>
+    </div>
+  </dialog>
 
   <input type="file" id="folder-input" webkitdirectory hidden>
   <input type="file" id="zip-input" accept=".zip" hidden>
