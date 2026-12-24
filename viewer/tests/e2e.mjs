@@ -103,6 +103,7 @@ try {
   await waitFor(`document.body?.dataset.state === 'start'`, 'the page');
   console.log('gpu:', await evaluate(`(() => { const gl = viewer.renderer.gl; return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); })()`));
   await shot('0-start');
+  if (!process.env.PAGE) assert(await evaluate(`document.getElementById('demo').hidden`), 'the demo is offered on a page opened from disk');
 
   const errorText = `document.getElementById('error').hidden ? '' : document.getElementById('error').textContent`;
   fs.mkdirSync(path.join(tmp, 'wrong'));

@@ -3,11 +3,17 @@
 // see "A city from the web app" in viewer/src/main.ts. Nothing is downloaded or uploaded.
 
 export const VIEWER_URL = './viewer/index.html';
+/** The viewer downloads the demo city itself; see viewer/src/demo.ts. */
+export const DEMO_VIEWER_URL = `${VIEWER_URL}?demo`;
+const DEMO_CITY_URL = './viewer/demo.zip';
 
 /** The page may also be served without the viewer, for example by `dotnet run`. */
-export async function viewerExists(): Promise<boolean> {
+export const viewerExists = () => exists(VIEWER_URL);
+export const demoExists = () => exists(DEMO_CITY_URL);
+
+async function exists(url: string): Promise<boolean> {
   try {
-    return (await fetch(VIEWER_URL, { method: 'HEAD' })).ok;
+    return (await fetch(url, { method: 'HEAD' })).ok;
   } catch {
     return false;
   }

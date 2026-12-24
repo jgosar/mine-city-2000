@@ -33,7 +33,7 @@ jobs:
       - run: npm test
         working-directory: MineCity2000.Wasm
       - run: dotnet publish MineCity2000.Wasm -c Release
-      # The 3D viewer is a single file, served as <site>/viewer/.
+      # The 3D viewer is a single file, served as <site>/viewer/, with the converted test city next to it as the demo.
       - run: npm ci
         working-directory: viewer
       - run: npm run check
@@ -45,6 +45,7 @@ jobs:
       - run: |
           mkdir -p MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/viewer
           cp viewer/dist/viewer.html MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/viewer/index.html
+          cp MineCity2000.Tests/Fixtures/baseline/default.zip MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/viewer/demo.zip
       - run: node MineCity2000.Wasm/tests/e2e/chrome-e2e.mjs
       - run: touch MineCity2000.Wasm/bin/Release/net10.0/publish/wwwroot/.nojekyll
       - uses: actions/upload-pages-artifact@v3

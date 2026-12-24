@@ -7,7 +7,7 @@ import { ConverterClient, cityNameOf } from './converter-client.ts';
 import { DropZone } from './drop-zone.tsx';
 import { canConvert, errorText, initialState, reduce, statusText } from './model.ts';
 import type { Ready } from './model.ts';
-import { previewCity, viewerExists } from './preview.ts';
+import { DEMO_VIEWER_URL, demoExists, previewCity, viewerExists } from './preview.ts';
 
 interface Converter {
   client: ConverterClient | null;
@@ -67,8 +67,10 @@ function App() {
   const [terrain, setTerrain] = useState(false);
 
   const [hasViewer, setHasViewer] = useState(false);
+  const [hasDemo, setHasDemo] = useState(false);
   const [tabBlocked, setTabBlocked] = useState(false);
   useEffect(() => void viewerExists().then(setHasViewer), []);
+  useEffect(() => void demoExists().then(setHasDemo), []);
 
   // The download's object URL lives as long as its done job: revoked on a new file, a new conversion or unmount.
   useEffect(() => (job.kind === 'done' ? () => URL.revokeObjectURL(job.url) : undefined), [job]);
@@ -104,6 +106,12 @@ function App() {
       <p>
         Turn a SimCity 2000 city into a Minecraft world. The conversion runs entirely in your browser; your file is
         never uploaded. <a href="https://github.com/jgosar/mine-city-2000">Source on GitHub</a>
+      </p>
+      <p hidden={!hasViewer || !hasDemo}>
+        No city at hand?{' '}
+        <a id="demo" href={DEMO_VIEWER_URL} target="_blank" rel="noopener">
+          See a demo city in 3D
+        </a>
       </p>
 
       <DropZone

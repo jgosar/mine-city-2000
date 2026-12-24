@@ -20,6 +20,7 @@ dialog h2 { margin-top: 0; }
 dialog ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
 .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 #error, #pack-error { margin-top: 1rem; padding: .75rem 1rem; color: #8f1023; background: #fdeaec; border-radius: 6px; }
+#demo { margin-top: 1rem; text-align: center; }
 #worlds { margin-top: 1rem; }
 #worlds button { margin: 0 .4rem .4rem 0; }
 #bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; align-items: center; padding: .45rem .9rem; background: var(--panel); }

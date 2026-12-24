@@ -201,10 +201,11 @@ try {
   });
 
   if (fs.existsSync(path.join(siteDir, 'viewer/index.html'))) {
-    await timed('ui: the converted city opens in the 3D viewer', async () => {
-      await waitFor(`!document.getElementById('preview').hidden`, 'the preview button', 10);
+    /** Clicks something that opens the viewer in a new tab, and closes the tab once the city is loading. */
+    const opensInViewer = async (/** @type {string} */ id, /** @type {string} */ city) => {
+      await waitFor(`document.getElementById('${id}').checkVisibility()`, `#${id} to be shown`, 10);
       // A click made by a script only may open a tab when it counts as one of the user.
-      await send('Runtime.evaluate', { expression: `document.getElementById('preview').click()`, userGesture: true });
+      await send('Runtime.evaluate', { expression: `document.getElementById('${id}').click()`, userGesture: true });
       let state = '';
       for (let i = 0; i < 600 && !/^load/.test(state); i++) {
         await sleep(100);
@@ -220,8 +221,11 @@ try {
         viewer.close();
         if (/^load/.test(state)) await fetch(`http://127.0.0.1:${debugPort}/json/close/${tab.id}`);
       }
-      assert(/^load(ing|ed) test\b/.test(state), `the viewer did not open the city: ${state}`);
-    });
+      assert(state.startsWith(`loading ${city} `) || state.startsWith(`loaded ${city} `), `the viewer did not open the city: ${state}`);
+    };
+    await timed('ui: the converted city opens in the 3D viewer', () => opensInViewer('preview', 'test'));
+    if (fs.existsSync(path.join(siteDir, 'viewer/demo.zip'))) await timed('ui: the demo city opens in the 3D viewer', () => opensInViewer('demo', 'Demo city'));
+    else console.log('--  no demo city in the site, demo not tested');
   } else console.log('--  no viewer in the site, preview not tested');
 
   await timed('ui: a .txt file shows the error and re-enables Convert', async () => {

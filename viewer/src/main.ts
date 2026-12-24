@@ -2,6 +2,7 @@
 import { Camera } from './camera.ts';
 import type { View } from './camera.ts';
 import { NearbyBlocks } from './collision.ts';
+import { demoExists, downloadDemo } from './demo.ts';
 import { worldsFromDrop, worldsFromFiles } from './open.ts';
 import type { World } from './open.ts';
 import { Renderer } from './renderer.ts';
@@ -294,11 +295,16 @@ function openWorld(chosen: World): void {
   load(city, false, 'Loading the city');
 }
 
+/** Changes with every choice, so that a slow download does not replace a city chosen in the meantime. */
+let choice = 0;
+
 async function open(find: Promise<World[]>): Promise<void> {
+  const mine = ++choice;
   showError('');
   $('worlds').hidden = true;
   try {
     const worlds = await find;
+    if (mine !== choice) return;
     if (worlds.length === 0) throw new Error('No Minecraft world found here. Choose the folder that contains “level.dat” and “region”.');
     if (worlds.length === 1) return openWorld(worlds[0]!);
     const list = $('worlds');
@@ -311,7 +317,7 @@ async function open(find: Promise<World[]>): Promise<void> {
     }));
     list.hidden = false;
   } catch (e) {
-    showError(messageOf(e));
+    if (mine === choice) showError(messageOf(e));
   }
 }
 
@@ -325,6 +331,22 @@ for (const [button, input] of [['pick-folder', 'folder-input'], ['pick-zip', 'zi
   };
 }
 $('open-other').onclick = closeCity;
+
+const demoButton = $<HTMLButtonElement>('open-demo');
+
+async function openDemo(): Promise<void> {
+  const label = demoButton.textContent;
+  $('demo').hidden = false;
+  demoButton.disabled = true;
+  demoButton.textContent = 'Downloading the demo city…';
+  try {
+    await open(downloadDemo((percent) => { demoButton.textContent = `Downloading the demo city… ${percent} %`; }).then((zip) => worldsFromFiles([zip])));
+  } finally {
+    demoButton.disabled = false;
+    demoButton.textContent = label;
+  }
+}
+demoButton.onclick = () => void openDemo();
 
 addEventListener('dragover', (event) => { event.preventDefault(); $('drop').classList.add('over'); });
 addEventListener('dragleave', (event) => { if (!event.relatedTarget) $('drop').classList.remove('over'); });
@@ -562,6 +584,10 @@ if (opener && location.protocol.startsWith('http')) {
   });
   webApp.postMessage({ type: 'viewer-ready' }, location.origin);
 }
+
+// The address with "?demo" opens the demo city right away; the web app links to it.
+if (location.protocol.startsWith('http') && new URLSearchParams(location.search).has('demo')) void openDemo();
+else void demoExists().then((exists) => { $('demo').hidden = !exists; });
 
 // For the browser test in tests/e2e.mjs.
 Object.assign(globalThis, { viewer: { camera, renderer, redraw, timings, loadMs: () => loadMs, heightAt, walker: () => walker } });

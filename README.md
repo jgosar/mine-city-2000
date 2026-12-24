@@ -40,6 +40,8 @@ It has been tested in current versions of Chrome and Firefox, and in the WebKit 
 
 The viewer shows an exported city in the browser, all of it at once, in a 3D, an isometric and a top-down view: https://jgosar.github.io/mine-city-2000/viewer/
 
+To just have a look, open the demo city: https://jgosar.github.io/mine-city-2000/viewer/?demo (a 7.5 MB download)
+
 Everything happens in your browser; your city is never uploaded anywhere. A city that you have just converted in the web app opens there with "Preview in 3D". For any other exported city:
 
 1. Open the page in Chrome or Edge (Firefox should work too, but has not been tested).
