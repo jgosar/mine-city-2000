@@ -279,16 +279,29 @@ try {
   // Chrome allows it for the active window only.
   await send('Page.bringToFront');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  const fullScreen = async () => {
-    const [x, y] = await middle('full-screen');
+  const tap = async (/** @type {string} */ id) => {
+    const [x, y] = await middle(id);
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const shown = () => evaluate(`['bar', 'unfold'].filter((id) => document.getElementById(id).checkVisibility()).join()`);
+  const fullScreen = async () => {
+    await tap('full-screen');
     await sleep(1000);
     return evaluate(`[document.fullscreenElement === document.documentElement, document.getElementById('full-screen').getAttribute('aria-pressed') === 'true', document.getElementById('bar').checkVisibility()].join()`);
   };
   assert((await fullScreen()) === 'true,true,true', 'the page does not fill the screen');
+  assert((await shown()) === 'bar', 'the toolbar hides before the city is touched');
   await shot('touch-full-screen');
+  await swipe([[200, 400, 200, 450]]);
+  assert((await shown()) === 'unfold', 'the toolbar stays in full screen');
+  await shot('touch-full-screen-folded');
+  await tap('unfold');
+  await waitFor(`document.getElementById('bar').checkVisibility()`, 'the toolbar to come back', 5);
+  assert((await shown()) === 'bar', 'the small button stays next to the toolbar');
   assert((await fullScreen()) === 'false,false,true', 'the full screen does not end');
+  await swipe([[200, 400, 200, 350]]);
+  assert((await shown()) === 'bar', 'the toolbar hides without full screen');
   await evaluate(`document.querySelector('[data-view="3d"]').click()`);
   const level = await evaluate('viewer.camera.pitch');
   await swipe([[150, 400, 150, 300], [250, 400, 250, 300]], 200);

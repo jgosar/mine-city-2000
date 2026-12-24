@@ -28,6 +28,8 @@ dialog ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
 #bar #open-other { margin-left: auto; }
 #full-screen { line-height: 0; min-height: 2.1rem; }
 #full-screen[aria-pressed="false"] .leave, #full-screen[aria-pressed="true"] .enter { display: none; }
+#unfold { position: fixed; top: .5rem; left: .5rem; width: 2.75rem; height: 2.75rem; padding: 0; line-height: 0; opacity: .85; }
+.folded #bar, body:not(.folded) #unfold, #bar[hidden] ~ #unfold { display: none; }
 .group { display: inline-flex; }
 .group button { border-radius: 0; margin-left: -1px; }
 .group button:first-child { border-radius: 6px 0 0 6px; }

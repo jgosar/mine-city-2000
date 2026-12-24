@@ -356,8 +356,15 @@ $('full-screen').onclick = () => {
   else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch((e) => say(`Full screen is not possible: ${messageOf(e)}`));
   canvas.focus();
 };
+/** In full screen the toolbar makes room as soon as the city is moved; a small button brings it back. */
+function foldToolbar(fold = true): void {
+  document.body.classList.toggle('folded', fold && document.fullscreenElement !== null);
+}
+$('unfold').onclick = () => { foldToolbar(false); canvas.focus(); };
+
 document.onfullscreenchange = () => {
   const full = document.fullscreenElement !== null;
+  foldToolbar(false);
   $('full-screen').setAttribute('aria-pressed', String(full));
   $('full-screen').title = full ? 'Leave full screen (Esc)' : 'Full screen';
 };
@@ -577,6 +584,7 @@ function start(): void {
 }
 
 function hold(code: string): void {
+  foldToolbar();
   if (held.size === 0) start();
   held.add(code);
   redraw();
@@ -619,6 +627,7 @@ const fromMiddle = (event: PointerEvent): [number, number] => {
 canvas.onpointerdown = (event) => {
   const finger = event.pointerType === 'touch';
   setTouching(finger);
+  foldToolbar();
   if (finger) {
     canvas.setPointerCapture(event.pointerId);
     if (!walker) return touch.down(event.pointerId, ...fromMiddle(event), event.timeStamp);
@@ -666,6 +675,7 @@ canvas.onpointermove = (event) => {
 };
 canvas.addEventListener('wheel', (event) => {
   event.preventDefault();
+  foldToolbar();
   const amount = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015));
   if (camera.flat) {
     const ratio = canvas.width / canvas.clientWidth;
@@ -687,8 +697,10 @@ function releaseStick(): void {
 
 $('stick').onpointerdown = $('stick').onpointermove = (event) => {
   const pad = event.currentTarget as HTMLElement;
-  if (event.type === 'pointerdown') pad.setPointerCapture(event.pointerId);
-  else if (!pad.hasPointerCapture(event.pointerId)) return;
+  if (event.type === 'pointerdown') {
+    pad.setPointerCapture(event.pointerId);
+    foldToolbar();
+  } else if (!pad.hasPointerCapture(event.pointerId)) return;
   const box = pad.getBoundingClientRect();
   const radius = box.width / 2;
   const x = (event.clientX - box.left) / radius - 1;

@@ -54,7 +54,7 @@ In the 3D view, `G` or the "Walk" button switches between flying and walking. On
 
 On a phone or tablet it works like a map app: drag with one finger to move, pinch to zoom, double tap to come closer, and twist two fingers to rotate (the isometric view turns in quarter steps, and the top-down view always has north up). In the 3D view, two fingers moved up or down together tilt the city. After tapping "Walk" there is a stick for walking (push it past its edge to run) and a "Jump" button, and dragging looks around.
 
-The button at the right end of the toolbar shows the city on the full screen; press it again or `Esc` to leave. Safari on the iPhone does not offer this to web pages, so the button is missing there.
+The button at the right end of the toolbar shows the city on the full screen; press it again or `Esc` to leave. The toolbar hides there as soon as you move the city, and the small button in the top left corner brings it back. Safari on the iPhone does not offer this to web pages, so the button is missing there.
 
 The isometric view draws heights at about 82 % (√(2/3)), because the building models have one block for every pixel of SimCity's pictures: this gives them the proportions they have in SimCity. The 3D view shows the real proportions of the Minecraft world.
 
