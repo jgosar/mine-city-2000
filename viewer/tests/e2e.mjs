@@ -252,6 +252,57 @@ try {
     console.log(`    ${name}:`, JSON.stringify(await measure()));
   }
 
+  // A phone: gestures on the city, and the stick and button on foot.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await waitFor(`viewer.camera.width === 780`, 'the phone size', 10);
+  /** Moves fingers in steps. @param {number[][]} fingers from x, from y, to x, to y */
+  const swipe = async (fingers, hold = 0) => {
+    const at = (/** @type {number} */ t) => fingers.map(([x, y, tx, ty], id) => ({ x: x + (tx - x) * t, y: y + (ty - y) * t, id }));
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 10; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 10) }); await sleep(16); }
+    await sleep(hold);
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await evaluate('Object.assign(viewer.camera, { view: "isometric", turn: 0, zoom: 1, target: [900, 60, 900] }); 1');
+  const touched = await state();
+  await swipe([[200, 400, 200, 500]], 200);
+  const pulled = await state();
+  assert(pulled.target[0] < touched.target[0] - 50 && pulled.target[2] < touched.target[2] - 50, `a finger does not move the city: ${JSON.stringify(pulled)}`);
+  await swipe([[170, 400, 100, 400], [230, 400, 300, 400]], 200);
+  assert((await state()).zoom > 2.5, 'pinching does not zoom');
+  await swipe([[120, 400, 195, 325], [270, 400, 195, 475]], 200);
+  assert((await state()).turn !== 0, 'twisting does not rotate');
+  await shot('touch-isometric');
+  await evaluate(`document.querySelector('[data-view="3d"]').click()`);
+  const level = await evaluate('viewer.camera.pitch');
+  await swipe([[150, 400, 150, 300], [250, 400, 250, 300]], 200);
+  assert((await evaluate('viewer.camera.pitch')) !== level, 'two fingers do not tilt');
+  await shot('touch-3d');
+  await evaluate('Object.assign(viewer.camera, { view: "3d", position: [60.5, 75, 16.5], yaw: 0, pitch: 0.1 }); document.getElementById("walk").click()');
+  await waitFor('viewer.walker() !== null', 'walking on the phone', 10);
+  const middle = (/** @type {string} */ id) => evaluate(`(() => { const b = document.getElementById('${id}').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+  const [padX, padY] = await middle('stick');
+  const first = await onFoot();
+  await swipe([[padX, padY, padX, padY - 50]], 600);
+  const strolled = await onFoot();
+  assert(strolled.z < first.z - 1, `the stick does not walk: ${JSON.stringify([first, strolled])}`);
+  await sleep(300);
+  assert(Math.abs((await onFoot()).z - strolled.z) < 0.5, 'the walk goes on without the stick');
+  await swipe([[200, 300, 260, 300]]);
+  assert((await state()).yaw > 0.2, 'a finger does not look around');
+  const [jumpX, jumpY] = await middle('jump');
+  const onGround = await onFoot();
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: jumpX, y: jumpY, id: 0 }] });
+  await waitFor(`viewer.walker().y > ${onGround.y} + 0.5`, 'the jump button', 5);
+  await shot('touch-walk');
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await evaluate(`document.getElementById('walk').click()`);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await send('Emulation.clearDeviceMetricsOverride');
+  await waitFor('viewer.camera.width > 1000', 'the normal window size', 10);
+  console.log('ok  touchscreen');
+
   await evaluate(`document.getElementById('surroundings').click()`);
   await waitFor(`document.getElementById('status').hidden`, 'the surroundings', 60);
   await evaluate(`document.querySelector('[data-view="isometric"]').click(); { const c = viewer.camera; c.target = [1024, 40, 1024]; c.zoom = 0.4; } viewer.redraw(); 1`);

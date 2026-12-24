@@ -36,5 +36,20 @@ dialog ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
 #help { left: .75rem; bottom: .75rem; }
 #status { left: 50%; top: 4rem; translate: -50%; font-size: 1rem; }
 #stats { right: .75rem; bottom: .75rem; font-variant-numeric: tabular-nums; }
+button, label { touch-action: manipulation; }
+body:not(.touch) #on-foot { display: none; }
+#stick, #jump { position: fixed; bottom: 1.75rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stick { left: 1.75rem; width: 7.5rem; height: 7.5rem; border: 2px solid rgb(255 255 255 / 80%); border-radius: 50%; background: rgb(29 39 51 / 30%); }
+#knob { position: absolute; inset: 30%; border-radius: 50%; background: rgb(255 255 255 / 85%); pointer-events: none; }
+#jump { right: 1.75rem; width: 5rem; height: 5rem; padding: 0; border-radius: 50%; opacity: .85; }
+.touch #help { left: 50%; right: auto; bottom: 1rem; width: max-content; max-width: calc(100% - 1.5rem); translate: -50%; text-align: center; }
+.touch:has(#on-foot:not([hidden])) #help { bottom: 10.5rem; }
+@media (max-width: 45rem) {
+  main { padding: 1.25rem; }
+  #bar { gap: .4rem .8rem; padding: .4rem .6rem; font-size: .87rem; }
+  #bar button { padding: .3rem .6rem; }
+  #city { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { top: 7.5rem; width: max-content; max-width: calc(100% - 1.5rem); text-align: center; }
+}
 body:not([data-state="loading"], [data-state="loaded"]) canvas { visibility: hidden; }
 [hidden] { display: none !important; }

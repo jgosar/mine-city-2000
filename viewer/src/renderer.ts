@@ -11,8 +11,6 @@ const PAGE_WIDTH = 2048;
 const PAGE_ROWS = 2048;
 const MAX_QUADS_PER_DRAW = 1 << 16;
 const SKY = [0.55, 0.72, 1] as const;
-/** Quads per frame above which tiles are simplified earlier. */
-const QUAD_BUDGET = 3_500_000;
 /** How much earlier, per step. */
 const COARSER_STEP = 1.25;
 const MOST_STEPS = 12;
@@ -164,6 +162,8 @@ export class Renderer {
   /** Steps by which the detail is lowered to stay within the budget. */
   #coarser = 0;
   showSurroundings = false;
+  /** Quads per frame above which tiles are simplified earlier. */
+  quadBudget = 3_500_000;
 
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -326,8 +326,8 @@ export class Renderer {
     };
     // The detail follows from what is in view now, never from how the last frame went: that would make it swing
     // back and forth. Getting finer again needs some room to spare, so that small movements do not switch it.
-    while (this.#coarser < MOST_STEPS && cost(this.#coarser) > QUAD_BUDGET) this.#coarser++;
-    while (this.#coarser > 0 && cost(this.#coarser - 1) < QUAD_BUDGET * 0.8) this.#coarser--;
+    while (this.#coarser < MOST_STEPS && cost(this.#coarser) > this.quadBudget) this.#coarser++;
+    while (this.#coarser > 0 && cost(this.#coarser - 1) < this.quadBudget * 0.8) this.#coarser--;
 
     const visible: { tile: Tile; mesh: TileMesh; level: number }[] = [];
     for (const item of inView) {

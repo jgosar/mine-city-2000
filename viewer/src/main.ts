@@ -8,6 +8,7 @@ import type { World } from './open.ts';
 import { Renderer } from './renderer.ts';
 import { forgetPack, layersFromPack, plainLayers, readPack, recallPack, rememberPack } from './textures.ts';
 import type { Layers, TexturePack } from './textures.ts';
+import { TouchControls } from './touch.ts';
 import { EYE, Walker } from './walker.ts';
 import type { RegionJob, WorkerReply } from './worker.ts';
 
@@ -27,12 +28,19 @@ function showError(message: string): void {
   $('error').hidden = message === '';
 }
 
+/** Phones and tablets: less memory and slower graphics, whatever they say about themselves. */
+const handheld = matchMedia('(pointer: coarse)').matches;
+
 let renderer: Renderer | null = null;
 try {
   renderer = new Renderer(canvas);
+  if (handheld) renderer.quadBudget = 1_200_000;
 } catch (e) {
   showError(messageOf(e));
 }
+
+// Phones do this to a page in the background when they run out of memory.
+canvas.addEventListener('webglcontextlost', () => say('The browser has cleared the picture to save memory. Reload the page to see the city again.'));
 
 // ---- Drawing: only when something changed, so that an idle page costs nothing.
 
@@ -52,7 +60,8 @@ function frame(now: number): void {
   const seconds = Math.min(0.1, (now - previousFrame) / 1000);
   const interval = now - previousFrame;
   previousFrame = now;
-  if (walker ? walk(walker, seconds) : fly(seconds)) redraw();
+  const gliding = touch.update(seconds);
+  if ((walker ? walk(walker, seconds) : fly(seconds)) || gliding) redraw();
   const stats = renderer.draw(camera);
   if (showStats) {
     $('stats').textContent = `${interval.toFixed(1)} ms · ${(stats.quads / 1e6).toFixed(2)} M quads · ${stats.draws} draws · tiles ${stats.levels.join('/')} · ${(renderer.memory / 1048576).toFixed(0)} MB`;
@@ -238,8 +247,9 @@ function load(list: [number, number][], surroundings: boolean, label: string): v
     next(worker);
   };
   // Browsers that do not tell the computer's memory are taken to have enough.
-  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-  const count = Math.min(total, memory >= 8 ? 4 : 2, Math.max(1, navigator.hardwareConcurrency - 1));
+  // Except iPhones and iPads, which close a page that takes too much; no browser there tells.
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? (handheld ? 2 : 8);
+  const count = Math.min(total, handheld ? (memory >= 6 ? 2 : 1) : memory >= 8 ? 4 : 2, Math.max(1, navigator.hardwareConcurrency - 1));
   for (let i = 0; i < count; i++) startWorker();
 }
 
@@ -384,6 +394,33 @@ const HELP: Record<View | 'walk', string> = {
   top: 'Drag to move · wheel to zoom · north is up',
 };
 
+const TOUCH_HELP: typeof HELP = {
+  walk: 'Drag to look around · stick to walk, push it further to run',
+  '3d': 'Drag to move · pinch to zoom · twist to rotate · two fingers up or down to tilt',
+  isometric: 'Drag to move · pinch to zoom · twist to rotate',
+  top: 'Drag to move · pinch to zoom · north is up',
+};
+
+/** Whether fingers are in use; a computer may have both a mouse and a touchscreen. */
+let touching = handheld;
+let helpTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showHelp(more = ''): void {
+  $('help').textContent = (touching ? TOUCH_HELP : HELP)[walker ? 'walk' : camera.view] + more;
+  $('help').hidden = false;
+  clearTimeout(helpTimer);
+  // A small screen has no room for it all the time.
+  if (touching) helpTimer = setTimeout(() => { $('help').hidden = true; }, 7000);
+}
+
+function setTouching(now: boolean): void {
+  document.body.classList.toggle('touch', now);
+  if (touching === now) return;
+  touching = now;
+  if (world) showHelp();
+}
+document.body.classList.toggle('touch', touching);
+
 function heightAt(x: number, z: number): number {
   const map = heights.get(`${Math.floor(x / 512)},${Math.floor(z / 512)}`);
   if (!map) return 0;
@@ -391,11 +428,12 @@ function heightAt(x: number, z: number): number {
 }
 
 function setView(view: View): void {
+  touch.cancel();
   if (view !== '3d') stopWalking();
   camera.switchTo(view, heightAt);
   for (const button of document.querySelectorAll<HTMLElement>('[data-view]')) button.setAttribute('aria-pressed', String(button.dataset.view === view));
   $('walk').hidden = view !== '3d';
-  $('help').textContent = HELP[walker ? 'walk' : view];
+  showHelp();
   redraw();
 }
 
@@ -417,7 +455,9 @@ function stopWalking(): void {
   loadedChunk = '';
   if (document.pointerLockElement) document.exitPointerLock();
   $('walk').setAttribute('aria-pressed', 'false');
-  if (world) $('help').textContent = HELP[camera.view];
+  $('on-foot').hidden = true;
+  releaseStick();
+  if (world) showHelp();
 }
 
 async function startWalking(): Promise<void> {
@@ -449,7 +489,9 @@ async function startWalking(): Promise<void> {
   walker = new Walker(x, y - EYE, z, blocks.stateAt);
   walker.land();
   camera.position = walker.eye;
-  $('help').textContent = HELP.walk;
+  touch.cancel();
+  $('on-foot').hidden = false;
+  showHelp();
   previousFrame = performance.now();
   redraw();
 }
@@ -478,14 +520,16 @@ function walk(person: Walker, seconds: number): boolean {
 }
 
 const held = new Set<string>();
+/** The thumb stick on a touchscreen, -1..1 each. */
+const stick = { ahead: 0, aside: 0, run: false };
 
 function steer(): { ahead: number; aside: number; jump: boolean; run: boolean } {
   const go = (codes: string[], others: string[]) => Number(codes.some((c) => held.has(c))) - Number(others.some((c) => held.has(c)));
   return {
-    ahead: go(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
-    aside: go(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
+    ahead: go(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) + stick.ahead,
+    aside: go(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + stick.aside,
     jump: held.has('Space'),
-    run: held.has('ShiftLeft') || held.has('ShiftRight'),
+    run: held.has('ShiftLeft') || held.has('ShiftRight') || stick.run,
   };
 }
 
@@ -506,6 +550,18 @@ function fly(seconds: number): boolean {
   return true;
 }
 
+/** Starts a movement from now, not from the last picture, which may be long ago. */
+function start(): void {
+  if (!queued) previousFrame = performance.now();
+  redraw();
+}
+
+function hold(code: string): void {
+  if (held.size === 0) start();
+  held.add(code);
+  redraw();
+}
+
 addEventListener('keydown', (event) => {
   if (!world || packDialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
   if ((event.target as HTMLElement).closest('button, input') && event.code === 'Space') return;
@@ -523,9 +579,7 @@ addEventListener('keydown', (event) => {
   }
   if (!/^(Key[WASD]|Arrow.*|Space|Shift.*)$/.test(event.code)) return;
   event.preventDefault();
-  if (held.size === 0 && !queued) previousFrame = performance.now();
-  held.add(event.code);
-  redraw();
+  hold(event.code);
 });
 addEventListener('keyup', (event) => held.delete(event.code));
 addEventListener('blur', () => held.clear());
@@ -533,18 +587,48 @@ addEventListener('blur', () => held.clear());
 // Where the pointer was at the last event, in page pixels.
 let lastX = 0;
 let lastY = 0;
+/** The finger that looks around while walking; others on the canvas are ignored then. */
+let lookId = -1;
+const touch = new TouchControls(camera, heightAt);
+/** Canvas pixels from the middle of the screen. */
+const fromMiddle = (event: PointerEvent): [number, number] => {
+  touch.ratio = canvas.width / canvas.clientWidth;
+  return [(event.offsetX - canvas.clientWidth / 2) * touch.ratio, (event.offsetY - canvas.clientHeight / 2) * touch.ratio];
+};
+
 canvas.onpointerdown = (event) => {
+  const finger = event.pointerType === 'touch';
+  setTouching(finger);
+  if (finger) {
+    canvas.setPointerCapture(event.pointerId);
+    if (!walker) return touch.down(event.pointerId, ...fromMiddle(event), event.timeStamp);
+    if (lookId !== -1) return;
+    lookId = event.pointerId;
+  } else touch.cancel();
   lastX = event.clientX;
   lastY = event.clientY;
-  if (walker) {
+  if (walker && !finger) {
     // Where the browser refuses this, dragging still works.
     try { void Promise.resolve(canvas.requestPointerLock()).catch(() => {}); } catch { /* dragging it is */ }
   }
   if (document.pointerLockElement !== canvas) canvas.setPointerCapture(event.pointerId);
   canvas.classList.add('dragging');
 };
-canvas.onpointerup = canvas.onpointercancel = () => canvas.classList.remove('dragging');
+canvas.onpointerup = canvas.onpointercancel = (event) => {
+  if (event.pointerId === lookId) lookId = -1;
+  if (event.pointerType === 'touch') {
+    touch.up(event.pointerId, event.timeStamp);
+    start();
+  }
+  canvas.classList.remove('dragging');
+};
 canvas.onpointermove = (event) => {
+  const finger = event.pointerType === 'touch';
+  if (finger && !walker) {
+    touch.move(event.pointerId, ...fromMiddle(event), event.timeStamp);
+    return redraw();
+  }
+  if (finger && event.pointerId !== lookId) return;
   const locked = document.pointerLockElement === canvas; // the cursor stays in place then
   if (!locked && !canvas.hasPointerCapture(event.pointerId)) return;
   const [dx, dy] = locked ? [event.movementX, event.movementY] : [event.clientX - lastX, event.clientY - lastY];
@@ -553,8 +637,9 @@ canvas.onpointermove = (event) => {
   const ratio = canvas.width / canvas.clientWidth;
   if (camera.flat) camera.pan(dx * ratio, dy * ratio);
   else {
-    camera.yaw += dx * 0.004;
-    camera.pitch = Math.min(1.55, Math.max(-1.55, camera.pitch + dy * 0.004));
+    const turn = finger ? 0.007 : 0.004; // a thumb has less room than a mouse
+    camera.yaw += dx * turn;
+    camera.pitch = Math.min(1.55, Math.max(-1.55, camera.pitch + dy * turn));
   }
   redraw();
 };
@@ -566,10 +651,44 @@ canvas.addEventListener('wheel', (event) => {
     camera.zoomAt(amount, (event.offsetX - canvas.clientWidth / 2) * ratio, (event.offsetY - canvas.clientHeight / 2) * ratio);
   } else if (!walker) {
     speed = Math.min(1000, Math.max(5, speed * amount));
-    $('help').textContent = `${HELP['3d']} (${Math.round(speed)} blocks per second)`;
+    showHelp(` (${Math.round(speed)} blocks per second)`);
   }
   redraw();
 }, { passive: false });
+
+// The stick and the jump button, for walking on a touchscreen.
+
+function releaseStick(): void {
+  Object.assign(stick, { ahead: 0, aside: 0, run: false });
+  $('knob').style.translate = '';
+  held.delete('Space');
+}
+
+$('stick').onpointerdown = $('stick').onpointermove = (event) => {
+  const pad = event.currentTarget as HTMLElement;
+  if (event.type === 'pointerdown') pad.setPointerCapture(event.pointerId);
+  else if (!pad.hasPointerCapture(event.pointerId)) return;
+  const box = pad.getBoundingClientRect();
+  const radius = box.width / 2;
+  const x = (event.clientX - box.left) / radius - 1;
+  const y = (event.clientY - box.top) / radius - 1;
+  const length = Math.hypot(x, y);
+  const part = length < 0.15 ? 0 : 1 / Math.max(1, length);
+  Object.assign(stick, { ahead: -y * part, aside: x * part, run: length > 1.1 });
+  $('knob').style.translate = `${x * part * radius}px ${y * part * radius}px`;
+  start();
+};
+$('stick').onpointerup = $('stick').onpointercancel = () => {
+  const jumping = held.has('Space');
+  releaseStick();
+  if (jumping) held.add('Space'); // the other thumb is still there
+};
+$('jump').onpointerdown = (event) => {
+  $('jump').setPointerCapture(event.pointerId);
+  hold('Space');
+};
+$('jump').onpointerup = $('jump').onpointercancel = () => held.delete('Space');
+$('on-foot').oncontextmenu = (event) => event.preventDefault(); // what a long press means otherwise
 
 document.body.dataset.state = 'start';
 

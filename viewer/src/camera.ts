@@ -129,6 +129,46 @@ export class Camera {
     this.turn = (this.turn + quarters + 4) % 4;
   }
 
+  // Moving the 3D view by touch: around, along and towards a place that stays where it is on the screen.
+
+  /** Moves over the ground so that the place goes along with a finger, by screen pixels. */
+  slide(place: Vec3, dx: number, dy: number): void {
+    const { forward, right } = this.axes();
+    const depth = [0, 1, 2].reduce((sum, i) => sum + (place[i]! - this.position[i]!) * forward[i]!, 0);
+    const pixels = this.blockPixels(Math.max(5, depth));
+    // Close to the horizon a pixel is a long way; the limit keeps the speed bearable.
+    const ahead = dy / pixels / Math.max(0.3, Math.sin(this.pitch));
+    const aside = -dx / pixels;
+    this.position[0] += right[0] * aside + Math.sin(this.yaw) * ahead;
+    this.position[2] += right[2] * aside - Math.cos(this.yaw) * ahead;
+  }
+
+  /** Divides the distance to a place. */
+  approach(place: Vec3, factor: number): void {
+    const away = [0, 1, 2].map((i) => this.position[i]! - place[i]!) as Vec3;
+    const distance = Math.hypot(...away);
+    if (distance < 0.01) return;
+    const scale = Math.min(3500, Math.max(8, distance / factor)) / distance;
+    this.position = [0, 1, 2].map((i) => place[i]! + away[i]! * scale) as Vec3;
+  }
+
+  /** Turns around a place. The tilt stays between nearly level and straight down. */
+  orbit(place: Vec3, yaw: number, pitch: number): void {
+    const before = this.axes();
+    const away = [0, 1, 2].map((i) => this.position[i]! - place[i]!) as Vec3;
+    const along = ([before.right, before.up, before.forward] as const).map((axis) => axis[0] * away[0] + axis[1] * away[1] + axis[2] * away[2]);
+    this.yaw += yaw;
+    this.pitch = Math.min(1.55, Math.max(0.1, this.pitch + pitch));
+    const { right, up, forward } = this.axes();
+    this.position = [0, 1, 2].map((i) => place[i]! + right[i]! * along[0]! + up[i]! * along[1]! + forward[i]! * along[2]!) as Vec3;
+  }
+
+  /** A swipe must not lose the city, which is 2048 blocks wide. */
+  stayNear(): void {
+    const [p, margin] = this.flat ? [this.target, 0] : [this.position, 1500];
+    for (const i of [0, 2] as const) p[i] = Math.min(2048 + margin, Math.max(-margin, p[i]));
+  }
+
   /**
    * Changes the view while keeping what is in the middle of the screen, and roughly its size.
    * heightAt gives the height of the ground or roof at a place.
@@ -136,7 +176,7 @@ export class Camera {
   switchTo(view: View, heightAt: (x: number, z: number) => number): void {
     if (view === this.view) return;
     if (!this.flat) {
-      const hit = this.lookingAt(heightAt) ?? this.#ahead(200);
+      const hit = this.lookingAt(heightAt) ?? this.ahead(200);
       const distance = Math.hypot(...[0, 1, 2].map((i) => hit[i]! - this.position[i]!));
       this.zoom = Math.min(64, Math.max(0.1, this.blockPixels(distance)));
       this.target = hit;
@@ -156,15 +196,24 @@ export class Camera {
     this.position = [0, 1, 2].map((i) => this.target[i]! - forward[i]! * distance) as Vec3;
   }
 
-  #ahead(distance: number): Vec3 {
+  ahead(distance: number): Vec3 {
     const { forward } = this.axes();
     return [0, 1, 2].map((i) => this.position[i]! + forward[i]! * distance) as Vec3;
   }
 
-  /** The first surface in the middle of the screen, or null if there is none. */
-  lookingAt(heightAt: (x: number, z: number) => number): Vec3 | null {
+  /**
+   * The first surface in the middle of the screen, or null if there is none. In the 3D view also at another place,
+   * in pixels from the middle.
+   */
+  lookingAt(heightAt: (x: number, z: number) => number, x = 0, y = 0): Vec3 | null {
     const e = this.eye();
-    const forward = this.#sight();
+    let forward = this.#sight();
+    if (!this.flat && (x || y)) {
+      const { right, up } = this.axes();
+      const [a, b] = [x / this.blockPixels(1), y / this.blockPixels(1)];
+      const length = Math.hypot(1, a, b);
+      forward = [0, 1, 2].map((i) => (forward[i]! + right[i]! * a - up[i]! * b) / length) as Vec3;
+    }
     const limit = this.flat ? 8000 : 3000;
     for (let t = 0; t < limit; t += 2) {
       const p = [0, 1, 2].map((i) => e[i]! + forward[i]! * t) as Vec3;
