@@ -257,6 +257,7 @@ let loadMs = 0;
 const timings: Record<string, number>[] = [];
 
 function fail(message: string): void {
+  leaveFullScreen();
   closeCity();
   showError(message);
 }
@@ -340,7 +341,26 @@ for (const [button, input] of [['pick-folder', 'folder-input'], ['pick-zip', 'zi
     if (files.length > 0) void open(worldsFromFiles(files));
   };
 }
-$('open-other').onclick = closeCity;
+$('open-other').onclick = () => { leaveFullScreen(); closeCity(); };
+
+// Safari on the iPhone has this for videos only, so there is no button there.
+$('full-screen').hidden = !document.fullscreenEnabled;
+
+function leaveFullScreen(): void {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+}
+
+$('full-screen').onclick = () => {
+  if (document.fullscreenElement) leaveFullScreen();
+  // The whole page, not only the canvas, so that the buttons stay.
+  else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch((e) => say(`Full screen is not possible: ${messageOf(e)}`));
+  canvas.focus();
+};
+document.onfullscreenchange = () => {
+  const full = document.fullscreenElement !== null;
+  $('full-screen').setAttribute('aria-pressed', String(full));
+  $('full-screen').title = full ? 'Leave full screen (Esc)' : 'Full screen';
+};
 
 const demoButton = $<HTMLButtonElement>('open-demo');
 

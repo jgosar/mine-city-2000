@@ -40,6 +40,12 @@
     <label><input type="checkbox" id="textured"> Textures</label>
     <label title="The wall around the city, or the landscape that Minecraft has generated there"><input type="checkbox" id="surroundings"> Surroundings</label>
     <button type="button" id="open-other" class="second">Open another</button>
+    <button type="button" id="full-screen" class="second" aria-pressed="false" aria-label="Full screen" title="Full screen" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path class="enter" d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/>
+        <path class="leave" d="M6 1v5H1M15 6h-5V1M10 15v-5h5M1 10h5v5"/>
+      </svg>
+    </button>
   </div>
   <p id="help" hidden></p>
   <div id="on-foot" hidden>

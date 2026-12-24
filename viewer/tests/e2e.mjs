@@ -255,6 +255,7 @@ try {
   // A phone: gestures on the city, and the stick and button on foot.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await frames(3); // the canvas follows the window with the next picture
   await waitFor(`viewer.camera.width === 780`, 'the phone size', 10);
   /** Moves fingers in steps. @param {number[][]} fingers from x, from y, to x, to y */
   const swipe = async (fingers, hold = 0) => {
@@ -274,6 +275,20 @@ try {
   await swipe([[120, 400, 195, 325], [270, 400, 195, 475]], 200);
   assert((await state()).turn !== 0, 'twisting does not rotate');
   await shot('touch-isometric');
+  const middle = (/** @type {string} */ id) => evaluate(`(() => { const b = document.getElementById('${id}').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+  // Chrome allows it for the active window only.
+  await send('Page.bringToFront');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  const fullScreen = async () => {
+    const [x, y] = await middle('full-screen');
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(1000);
+    return evaluate(`[document.fullscreenElement === document.documentElement, document.getElementById('full-screen').getAttribute('aria-pressed') === 'true', document.getElementById('bar').checkVisibility()].join()`);
+  };
+  assert((await fullScreen()) === 'true,true,true', 'the page does not fill the screen');
+  await shot('touch-full-screen');
+  assert((await fullScreen()) === 'false,false,true', 'the full screen does not end');
   await evaluate(`document.querySelector('[data-view="3d"]').click()`);
   const level = await evaluate('viewer.camera.pitch');
   await swipe([[150, 400, 150, 300], [250, 400, 250, 300]], 200);
@@ -281,7 +296,6 @@ try {
   await shot('touch-3d');
   await evaluate('Object.assign(viewer.camera, { view: "3d", position: [60.5, 75, 16.5], yaw: 0, pitch: 0.1 }); document.getElementById("walk").click()');
   await waitFor('viewer.walker() !== null', 'walking on the phone', 10);
-  const middle = (/** @type {string} */ id) => evaluate(`(() => { const b = document.getElementById('${id}').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
   const [padX, padY] = await middle('stick');
   const first = await onFoot();
   await swipe([[padX, padY, padX, padY - 50]], 600);

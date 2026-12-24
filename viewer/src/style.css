@@ -26,6 +26,8 @@ dialog ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
 #bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; align-items: center; padding: .45rem .9rem; background: var(--panel); }
 #bar button { padding: .25rem .7rem; }
 #bar #open-other { margin-left: auto; }
+#full-screen { line-height: 0; min-height: 2.1rem; }
+#full-screen[aria-pressed="false"] .leave, #full-screen[aria-pressed="true"] .enter { display: none; }
 .group { display: inline-flex; }
 .group button { border-radius: 0; margin-left: -1px; }
 .group button:first-child { border-radius: 6px 0 0 6px; }
