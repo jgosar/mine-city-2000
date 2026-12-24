@@ -290,7 +290,7 @@ try {
   await sleep(300);
   assert(Math.abs((await onFoot()).z - strolled.z) < 0.5, 'the walk goes on without the stick');
   await swipe([[200, 300, 260, 300]]);
-  assert((await state()).yaw > 0.2, 'a finger does not look around');
+  assert((await state()).yaw < -0.2, 'a finger does not drag the surroundings along');
   const [jumpX, jumpY] = await middle('jump');
   const onGround = await onFoot();
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: jumpX, y: jumpY, id: 0 }] });

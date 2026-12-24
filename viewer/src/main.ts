@@ -637,7 +637,8 @@ canvas.onpointermove = (event) => {
   const ratio = canvas.width / canvas.clientWidth;
   if (camera.flat) camera.pan(dx * ratio, dy * ratio);
   else {
-    const turn = finger ? 0.007 : 0.004; // a thumb has less room than a mouse
+    // A mouse turns the head; a finger drags the surroundings, and has less room.
+    const turn = finger ? -0.007 : 0.004;
     camera.yaw += dx * turn;
     camera.pitch = Math.min(1.55, Math.max(-1.55, camera.pitch + dy * turn));
   }
