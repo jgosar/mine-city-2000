@@ -171,6 +171,7 @@ The repository contains these projects:
 - MineCity2000.Wasm: The conversion library compiled to WebAssembly, with the Web Worker that runs it in the browser and the small Preact + TypeScript page behind the web app link above (sources in `web`, bundled into `wwwroot`)
 - MineCity2000.Tests: Unit and golden-master tests
 - viewer: The 3D preview of exported cities (TypeScript and WebGL 2). It is not part of the solution; the "Pages" GitHub Actions workflow publishes it with the web app
+- building-tool: A page for your own computer that helps with designing and adding buildings (TypeScript, run directly by Node.js), and the visual test of all building models. It is not part of the solution either
 
 For building the app from the source code you need the .NET SDK 10.0 (see "Building the web app" below for what building the web app needs on top of that). The engine, the CLI and the tests build and run on Windows, macOS and Linux with `dotnet build` and `dotnet test`; `dotnet build mine-city-2000.sln` builds everything, including the web app, so it additionally needs the `wasm-tools` workload, Node.js and npm (see below). The projects are set up for development with Visual Studio Code, see "Developing in Visual Studio Code" above. `dotnet publish MineCity2000.Cli -c Release -r <rid> --self-contained true` produces the same folder that is zipped for the releases (for example `-r osx-arm64`; the releases are built by the "Release" GitHub Actions workflow when a `v*` tag is pushed).
 
@@ -202,7 +203,7 @@ The golden-master tests compare generated worlds with the baseline worlds in `Mi
 to regenerate those baselines after an intentional output change, run `MC2K_UPDATE_BASELINE=1 dotnet test MineCity2000.Tests --filter Category=Golden` (on Windows, set the variable first: `set MC2K_UPDATE_BASELINE=1` in cmd.exe or `$env:MC2K_UPDATE_BASELINE=1` in PowerShell, and remove it again afterwards), then run `dotnet test MineCity2000.Tests` normally afterwards.
 Regenerating rewrites both baseline zips (zip entries carry timestamps), so they show as ~16 MB changed even when the content is identical; only commit them after a golden test failed for an intended output change.
 
-The web page has its own tests, see "Building the web app" above.
+The web page has its own tests, see "Building the web app" above. The building models are checked by a visual test in the `building-tool` folder, see its [README](building-tool/README.md#tests).
 
 ## If you would like to help
 
@@ -210,7 +211,7 @@ Let me know about any bugs or other problems you encounter.
 
 If you know a community that might be interested in this project, tell them about it.
 
-If you have the time, patience and skills, you can design a few more of the missing buildings. The instructions are available here: https://github.com/jgosar/mine-city-2000/wiki/How-to-design-and-add-new-buildings-to-the-project. Please let me know if anything is unclear.
+If you have the time, patience and skills, you can design a few more of the missing buildings. The building tool shows which ones are missing and helps with the steps: run `npm start` in the `building-tool` folder and follow its [instructions](building-tool/README.md). Please let me know if anything is unclear.
 
 ## Changelog:
 
@@ -220,6 +221,7 @@ Unreleased:
 - New web app: convert a city in your browser without installing anything
 - The MAUI GUI has been removed (use the web app or the CLI)
 - Automated tests, and continuous integration on Windows, macOS and Linux
+- New building tool: a local page that lists all buildings and prepares sketches and Minecraft worlds for them (it replaces `building_stats.xlsx`)
 
 The minecraftforums version:
 v0.1:

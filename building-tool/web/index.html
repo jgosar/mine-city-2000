@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MineCity 2000 building tool</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>MineCity 2000 building tool</h1>
+  <p id="summary" role="status">Loading…</p>
+  <form id="controls">
+    <label>Show
+      <select id="filter">
+        <option value="all">all</option>
+        <option value="missing">missing</option>
+        <option value="done">done</option>
+        <option value="world">with a world in progress</option>
+      </select>
+    </label>
+    <label>Sort by
+      <select id="sort">
+        <option value="id">ID</option>
+        <option value="priority">priority</option>
+      </select>
+    </label>
+    <label>Search <input id="search" type="search" placeholder="name or ID"></label>
+  </form>
+  <p id="hint" hidden>Priority is how often a building occurs in a collection of real cities, multiplied by its size.</p>
+  <p id="warnings" hidden></p>
+</header>
+<main id="list"></main>
+<dialog id="dialog">
+  <h2 id="dialog-title"></h2>
+  <div id="dialog-pictures"></div>
+  <p id="dialog-text"></p>
+  <pre id="dialog-command" hidden></pre>
+  <div class="buttons">
+    <button id="dialog-yes" type="button"></button>
+    <button id="dialog-no" type="button"></button>
+  </div>
+</dialog>
+<script type="module" src="page.js"></script>
+</body>
+</html>

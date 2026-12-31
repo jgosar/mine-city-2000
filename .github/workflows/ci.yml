@@ -22,3 +22,28 @@ jobs:
             **/TestResults/*.trx
             ${{ runner.temp }}/mc2k-golden-*
           if-no-files-found: ignore
+
+  building-tool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: building-tool
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: building-tool/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      # Includes the visual test, which compares every building model with its picture in tests/renders.
+      - run: npm test
+      - name: Upload pictures of the models that look different
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: building-pictures
+          path: building-tool/tests/failures
+          if-no-files-found: ignore

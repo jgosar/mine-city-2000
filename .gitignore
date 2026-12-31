@@ -3,7 +3,6 @@
 *.user
 *.suo
 .vs
-~$building_stats.xlsx
 MineCity2000.Cli/generated
 MineCity2000.Wasm/wwwroot/buildings.zip
 
@@ -19,3 +18,8 @@ __pycache__/
 # viewer
 viewer/node_modules
 viewer/dist
+
+# building tool
+building-tool/node_modules
+building-tool/sketches
+building-tool/tests/failures
